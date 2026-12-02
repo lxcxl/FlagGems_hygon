@@ -255,10 +255,10 @@ def _tuned_router_vector(
     XK: tl.constexpr,
     WN: tl.constexpr,
     WK: tl.constexpr,
+    M_FASTEST: tl.constexpr,
     BN: tl.constexpr,
     BK: tl.constexpr,
     BM: tl.constexpr = 1,
-    M_FASTEST: tl.constexpr = False,
 ):
     wide: tl.constexpr = M * XM >= 2**31 or M * N >= 2**31
     _router_vector_tile(X, W, OUT, M, N, K, BM, BN, BK, XM, XK, WN, WK, M_FASTEST, wide)
@@ -308,7 +308,7 @@ def _router_split_k(
         pid_m = pid // num_n
         pid_n = pid % num_n
     full_tiles: tl.constexpr = N % BN == 0 and K % (SK * BK) == 0
-    steps: tl.constexpr = tl.cdiv(K, SK * BK)
+    steps: tl.constexpr = (K + SK * BK - 1) // (SK * BK)
     wn: tl.constexpr = 1 if TRANSPOSED_W else K
     wk: tl.constexpr = N if TRANSPOSED_W else 1
     k_index_type: tl.constexpr = tl.int64 if SK * steps * BK * wk >= 2**31 else tl.int32
@@ -665,10 +665,10 @@ def _router_fast(x, weight):
     elif contiguous and 4 < m <= 8 and n <= 512:
         router_gemm_shared_vector_kernel[
             lambda a: (_ceil_div(m, a["BM"]) * _ceil_div(n, a["BN"]),)
-        ](x, weight, out, m, n, k, k, 1, k, 1, M_FASTEST=True)
+        ](x, weight, out, m, n, k, k, 1, k, 1, True)
     elif m <= 4:
         router_gemm_vector_kernel[lambda a: (m * _ceil_div(n, a["BN"]),)](
-            x, weight, out, m, n, k, *x.stride(), *weight.stride()
+            x, weight, out, m, n, k, *x.stride(), *weight.stride(), False
         )
     else:
         router_gemm_kernel[
