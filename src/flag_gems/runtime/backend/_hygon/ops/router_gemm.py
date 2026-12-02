@@ -522,7 +522,7 @@ _NARROW_MATRIX_TUNER = libentry()(
 def _narrow_matrix_config(m, n, k, transposed):
     # Return (BM, BN, BK, SK, group, warps, stages, instruction size, kpack)
     # and whether Expanded may tune the producer for this shape and layout.
-    if 128 < n <= 512:
+    if n > 128:
         if m >= 8192 and k <= 3072:
             return (128, 256, 64, 1, 8, 8, 1, 0, 1), False
         if 8 <= m <= 128:
@@ -541,7 +541,7 @@ def _narrow_matrix_config(m, n, k, transposed):
         bn = triton.next_power_of_2(max(n, 16))
         return (16, bn, 128, 16, 1, 4, 2, 16, 2), False
     else:
-        if transposed or n > 128 or m > 8192:
+        if transposed or m > 8192:
             return None
         if n <= 16:
             if m <= 512:
@@ -596,7 +596,7 @@ def _launch_narrow_router(x, weight, out, m, n, k, transposed):
         # producer-only tuner does not measure the cost of a different reduce.
         grid = lambda a: (_ceil_div(m, a["BM"]) * _ceil_div(n, a["BN"]), splits)
         _NARROW_MATRIX_TUNER[grid](
-            *args, SK=splits, GROUP=group, matrix_instr_nonkdim=16, kpack=2
+            *args, SK=splits, GROUP=group, matrix_instr_nonkdim=instr, kpack=pack
         )
     else:
         grid = (_ceil_div(m, bm) * _ceil_div(n, bn), splits)
